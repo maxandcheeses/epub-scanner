@@ -3,3 +3,5 @@ tests/detect/
 tests/later/
 __pycache__/
 .DS_Store
+.claude/*
+!.claude/agents/

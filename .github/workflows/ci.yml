@@ -4,6 +4,7 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', '.claude/**']      # texts don't need a new image
   pull_request:
 
 permissions:

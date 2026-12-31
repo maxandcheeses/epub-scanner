@@ -41,5 +41,8 @@ Needs Python, Docker and root, because the test files get the container's owner:
 
 The files are harmless look-alikes. CI does this for every push.
 
+## New rules
+The Claude Code agent `ebook-threat-researcher` (`.claude/agents/`) looks for new malware tricks, reader flaws and adverts, tests rules for them, and opens a pull request. It never merges or deploys.
+
 ## Versions
-Every push to `main` that passes the tests is published as `<date>.<build number>` (for example `2026.12.31.1`) and as `latest`, with a GitHub release. `docker exec epub-scanner scanner version` shows which one is running. Pull requests are tested and built, not published.
+Every push to `main` that changes more than texts and passes the tests is published as `<date>.<build number>` (for example `2026.12.31.1`) and as `latest`, with a GitHub release. `docker exec epub-scanner scanner version` shows which one is running. Pull requests are tested and built, not published.
