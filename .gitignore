@@ -1,0 +1,5 @@
+tests/fx/
+tests/detect/
+tests/later/
+__pycache__/
+.DS_Store

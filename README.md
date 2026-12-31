@@ -1,0 +1,45 @@
+# EPUB scanner
+A container that sleeps until downloads arrive in `/input`, checks them, and copies EPUBs that pass to `/output`, where Calibre-Web imports them.
+
+- **Passes:** copied to the output, once each. The download stays where it is.
+- **Malware** (programs, shortcuts, scripts, also when disguised as pictures or PDFs, inside EPUBs or next to them): moved to `/quarantine`.
+- **Can't be vouched for** (damaged, locked, no book in it): stays where it is, not passed on.
+
+    docker exec epub-scanner scanner list          # quarantined and held back
+    docker exec epub-scanner scanner release ID    # let one through
+
+    docker exec epub-scanner scanner check /input  # only report, change nothing
+
+**What to look for** is in `rules.toml` (in the `/config` folder; made at the first start). Saving a change checks everything again.
+
+| Detector (`image/app/detectors/`) | Looks at |
+|---|---|
+| `fingerprint.py` | known malware, by SHA-256 |
+| `header.py` | the first bytes: what a file really is |
+| `extension.py` | file names that don't belong with books |
+| `size.py` | EPUBs that are too small or too big |
+| `strings.py` | telling words and code, outside files (XML entities, `encryption.xml`), forms, redirects, remote pictures |
+
+`engine.py` runs them on every file, also inside EPUBs and zips, and checks that an EPUB is built like one. Raise `ENGINE` in `rules.py` after changing a detector.
+**Adverts** (`adverts.py`): books are passed on without the adverts described by the `[[adverts]]` rules. The download keeps them. A rule with `exact` cuts only that text, also inside a sentence. With `label` or `words`, a block is only cut out if it is complete and holds little else; otherwise the advert stays and the log says so.
+
+    docker exec epub-scanner scanner clean IN.epub OUT.epub   # a copy without adverts
+
+**Exceptions** (`exempt.py`): `[[exceptions]]` rules name files by `file`, `folder`, `pattern`, `regex`, `extension` or `sha256`, and `ignore` them, `trust` them, or `skip` some detectors.
+
+**Every change is recorded** in `/logs/changes.log`: quarantined, passed on, advert removed (with its text), released, put back, rules changed. `docker exec epub-scanner scanner log 50` shows the last 50.
+
+`compose.yaml` has `WATCH` (`inotify`, `polling` or `both`) and `POLL_EVERY` in seconds.
+
+## Install
+Copy the service from `compose.yaml` and set the folders on the left side of `volumes`. They must be writable for user 99:100. The image is `ghcr.io/maxandcheeses/epub-scanner` (amd64 and arm64).
+
+## Test
+Needs Python, Docker and root, because the test files get the container's owner:
+
+    python3 tests/fixtures.py tests/fx && sudo bash tests/container.sh both     # or: inotify, polling 3
+
+The files are harmless look-alikes. CI does this for every push.
+
+## Versions
+Every push to `main` that passes the tests is published as `<date>.<build number>` (for example `2026.12.31.1`) and as `latest`, with a GitHub release. `docker exec epub-scanner scanner version` shows which one is running. Pull requests are tested and built, not published.

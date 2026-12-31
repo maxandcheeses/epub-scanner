@@ -1,0 +1,30 @@
+name: epub-scanner
+
+services:
+  epub-scanner:
+    image: ghcr.io/maxandcheeses/epub-scanner:latest
+    container_name: epub-scanner
+    restart: unless-stopped
+    init: true
+    environment:
+      TZ: America/New_York
+      WATCH: both             # inotify: wakes when files arrive; polling: looks every POLL_EVERY seconds; both
+      POLL_EVERY: "3600"
+    volumes:
+      - /mnt/user/downloads/torrent/books:/input    # finished downloads; malware is moved out of here
+      - /mnt/user/downloads/books-ingest:/output    # Calibre-Web imports from here
+      - /mnt/user/appdata/epub-scanner/quarantine:/quarantine
+      - /mnt/user/appdata/epub-scanner/state:/state
+      - /mnt/user/appdata/epub-scanner/config:/config   # rules.toml: what to look for
+      - /mnt/user/appdata/epub-scanner/logs:/logs   # changes.log: every change it made
+    # it opens files from strangers, so it gets no network and no privileges
+    network_mode: none
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 3g
+    cpus: 4
+    logging:
+      driver: json-file
+      options: {max-size: "20m", max-file: "2"}
