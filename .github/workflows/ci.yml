@@ -20,7 +20,7 @@ jobs:
           pip install pyflakes
           python3 -m pyflakes image/app tests
           shellcheck -S error tests/container.sh
-          docker compose -f compose.yaml config -q
+          docker compose -f compose.example.yaml config -q
 
   test:
     runs-on: ubuntu-latest

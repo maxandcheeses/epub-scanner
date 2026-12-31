@@ -3,7 +3,7 @@ import fnmatch, re
 from item import ext
 
 METHODS = ("file", "folder", "pattern", "regex", "extension", "sha256")
-DETECTORS = {"fingerprint", "header", "extension", "size", "strings", "structure"}
+DETECTORS = {"fingerprint", "header", "extension", "size", "strings", "links", "structure"}
 
 class Exemption:
     def __init__(self, x):

@@ -1,0 +1,57 @@
+# EPUB scanner between a download client and Calibre-Web:
+#   downloads -> epub-scanner -> ingest -> Calibre-Web
+#
+# 1. Save this file as compose.yaml in a new folder and set `user` and the folders on the left side of `volumes`.
+# 2. Make the folders first; if Docker makes them, they belong to root and the scanner can't write to them:
+#      mkdir -p downloads ingest scanner/{config,state,quarantine,logs} calibre/{config,library}
+#      sudo chown -R 1000:1000 downloads ingest scanner calibre
+# 3. docker compose up -d
+#
+#   docker compose exec epub-scanner scanner list     what is quarantined or held back
+#   docker compose exec epub-scanner scanner log      what it changed
+# The rules are in scanner/config/rules.toml after the first start.
+
+services:
+  epub-scanner:
+    image: ghcr.io/maxandcheeses/epub-scanner:latest
+    container_name: epub-scanner
+    restart: unless-stopped
+    init: true
+    user: "1000:1000"           # must be allowed to write to all folders below. Unraid: "99:100"
+    environment:
+      TZ: Etc/UTC
+      WATCH: both               # inotify: wakes when files arrive; polling: looks every POLL_EVERY seconds (for network shares); both
+      POLL_EVERY: "3600"
+    volumes:
+      - ./downloads:/input      # finished downloads, not the folder for unfinished ones. Malware is moved out of here
+      - ./ingest:/output        # books that passed; must be Calibre-Web's ingest folder
+      - ./scanner/config:/config           # rules.toml: what to look for
+      - ./scanner/state:/state             # what was checked and passed on
+      - ./scanner/quarantine:/quarantine
+      - ./scanner/logs:/logs               # changes.log: every change it made
+    # it opens files from strangers, so it gets no network and no privileges
+    network_mode: none
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 3g
+    cpus: 4
+    labels:                     # only for Unraid
+      net.unraid.docker.icon: https://raw.githubusercontent.com/maxandcheeses/epub-scanner/main/icon.png
+
+  # Leave this out if you already have Calibre-Web: just use its ingest folder as ./ingest above.
+  calibre-web:
+    image: ghcr.io/new-usemame/calibre-web-nextgen:latest
+    container_name: calibre-web
+    restart: unless-stopped
+    environment:
+      PUID: "1000"              # the same user as above
+      PGID: "1000"
+      TZ: Etc/UTC
+    ports:
+      - "8083:8083"
+    volumes:
+      - ./calibre/config:/config
+      - ./calibre/library:/calibre-library
+      - ./ingest:/cwa-book-ingest          # files are DELETED from here after the import

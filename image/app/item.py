@@ -2,6 +2,7 @@
 import os
 
 PAGES, PICTURES, FONTS = {"html", "xhtml", "htm", "svg"}, {"png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff"}, {"ttf", "otf", "woff", "woff2"}
+XML = PAGES | {"xml", "opf", "ncx"}
 TYPES = [(b"\x89PNG", "png"), (b"\xff\xd8", "jpg"), (b"GIF8", "gif"), (b"%PDF", "pdf"), (b"PK\x03\x04", "zip"), (b"Rar!", "rar"), (b"7z\xbc\xaf", "7z"), (b"\x1f\x8b", "gz"), (b"BZh", "bz2"), (b"\xfd7zXZ", "xz"), (b"\xd0\xcf\x11\xe0", "office")]
 
 def ext(name):
@@ -19,5 +20,7 @@ class Item:
         self.head = read(1100); self.type = identify(self.head)
     def body(self):
         """Up to 8 MB of the contents"""
-        if self._body is None: self._body = self.read(8 << 20)
+        if self._body is None:
+            self._body = self.read(8 << 20)
+            if self.ext in XML and self._body[:2] in (b"\xff\xfe", b"\xfe\xff"): self._body = self._body.decode("utf-16", "replace").encode()
         return self._body

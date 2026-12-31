@@ -29,6 +29,10 @@ code = ["powershell", "wscript", "cscript", "cmd.exe", "invoke-expression", "fro
 # in the pages of a book, where words like "powershell" can be innocent: suspicious
 pages = ["vbscript:", "new ActiveXObject", "WScript.Shell", "data:text/html;base64"]
 
+[links]                     # links a reader can tap. Links that run a script or lead to a bare IP address are always suspicious
+files = ["7z", "apk", "bat", "cmd", "dmg", "docm", "exe", "hta", "img", "iso", "jar", "lnk", "msi", "pkg", "ps1", "rar", "scr", "torrent", "vbs", "vhd", "xlsm", "zip"]      # a link to one of these: suspicious
+shorteners = ["adf.ly", "bit.ly", "buff.ly", "cutt.ly", "goo.gl", "is.gd", "ow.ly", "rb.gy", "rebrand.ly", "shorturl.at", "t.co", "t.ly", "tinyurl.com", "v.gd"]      # only mentioned in the log
+
 # Adverts that others put into books. Calibre-Web gets a copy without them; the download itself stays as it is.
 # To add one, copy a block and change it:
 #   label      the hidden comment right before the advert: <!-- label -->. The block after it is cut out.
@@ -75,7 +79,7 @@ remove = true
 #   action = "ignore"              as if it isn't there: not checked, never passed on, never quarantined
 #   action = "trust"               not checked, and EPUBs are passed on as they are. Only for sources you're sure of
 #   action = "skip"                checked, but without the detectors in: detectors = ["size", "strings"]
-#                                  (fingerprint, header, extension, size, strings, structure)
+#                                  (fingerprint, header, extension, size, strings, links, structure)
 # Example:
 # [[exceptions]]
 # folder = "My own scans"

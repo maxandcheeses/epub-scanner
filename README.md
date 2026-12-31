@@ -1,3 +1,5 @@
+<img src="icon.svg" width="96" alt="">
+
 # EPUB scanner
 A container that sleeps until downloads arrive in `/input`, checks them, and copies EPUBs that pass to `/output`, where Calibre-Web imports them.
 
@@ -19,6 +21,7 @@ A container that sleeps until downloads arrive in `/input`, checks them, and cop
 | `extension.py` | file names that don't belong with books |
 | `size.py` | EPUBs that are too small or too big |
 | `strings.py` | telling words and code, outside files (XML entities, `encryption.xml`), forms, redirects, remote pictures |
+| `links.py` | links that run scripts, or lead to programs or bare IP addresses |
 
 `engine.py` runs them on every file, also inside EPUBs and zips, and checks that an EPUB is built like one. Raise `ENGINE` in `rules.py` after changing a detector.
 **Adverts** (`adverts.py`): books are passed on without the adverts described by the `[[adverts]]` rules. The download keeps them. A rule with `exact` cuts only that text, also inside a sentence. With `label` or `words`, a block is only cut out if it is complete and holds little else; otherwise the advert stays and the log says so.
@@ -29,10 +32,10 @@ A container that sleeps until downloads arrive in `/input`, checks them, and cop
 
 **Every change is recorded** in `/logs/changes.log`: quarantined, passed on, advert removed (with its text), released, put back, rules changed. `docker exec epub-scanner scanner log 50` shows the last 50.
 
-`compose.yaml` has `WATCH` (`inotify`, `polling` or `both`) and `POLL_EVERY` in seconds.
+`compose.example.yaml` has `WATCH` (`inotify`, `polling` or `both`) and `POLL_EVERY` in seconds.
 
 ## Install
-Copy the service from `compose.yaml` and set the folders on the left side of `volumes`. They must be writable for user 99:100. The image is `ghcr.io/maxandcheeses/epub-scanner` (amd64 and arm64).
+Copy [`compose.example.yaml`](compose.example.yaml) to `compose.yaml` and follow the steps at its top. It has the scanner and, as an example, Calibre-Web NextGen. The image is `ghcr.io/maxandcheeses/epub-scanner` (amd64 and arm64).
 
 ## Test
 Needs Python, Docker and root, because the test files get the container's owner:

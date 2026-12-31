@@ -2,11 +2,10 @@
 import html, re
 from urllib.parse import unquote
 from common import ADVERT, BAD, DOUBT
-from item import FONTS, PAGES, PICTURES
+from item import FONTS, PAGES, PICTURES, XML
 from .header import disguised
 REMOTE = re.compile(rb"<(?:script|iframe|embed|object)\b[^<>]*(?:src|data)\s*=\s*[\"']\s*(?:https?:)?//", re.I)
 ENTITY = re.compile(rb"<!ENTITY\s+(?:%\s+)?[^\s<>]+\s+(?:SYSTEM|PUBLIC)\b")
-XML = PAGES | {"xml", "opf", "ncx"}
 TRACKING = [(re.compile(p, re.I), what) for p, what in (
     (rb"<meta\b[^<>]*http-equiv\s*=\s*[\"']?\s*refresh", "sends you to another page"),
     (rb"<form\b", "has a form"),
@@ -31,7 +30,6 @@ def detect(item, rules):
     if item.type in ("zip", "png", "jpg", "gif") or item.ext in FONTS: return        # compressed: the files inside a zip are looked at one by one
     if item.ext in PICTURES and item.ext != "svg" and not disguised(item): return
     body = item.body()
-    if item.ext in XML and body[:2] in (b"\xff\xfe", b"\xfe\xff"): body = body.decode("utf-16", "replace").encode()
     if item.ext in XML and ENTITY.search(body): yield DOUBT, f"loads an outside file (XML entity): {item.where}"
     if item.name.lower() == "encryption.xml":
         for a, b in CIPHER.findall(body):

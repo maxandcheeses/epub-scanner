@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="EPUB Scanner">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d3b6f"/><stop offset="1" stop-color="#0c1a38"/></linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#35e0a1" stop-opacity="0"/><stop offset="1" stop-color="#35e0a1" stop-opacity=".5"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- open book -->
+  <path d="M256 162C218 132 160 122 100 128V372C160 366 218 376 256 406Z" fill="#ffffff"/>
+  <path d="M256 162C294 132 352 122 412 128V372C352 366 294 376 256 406Z" fill="#dbe6f7"/>
+  <g fill="none" stroke="#9db3d6" stroke-width="14" stroke-linecap="round">
+    <path d="M136 176C168 176 196 182 220 194"/><path d="M136 222C168 222 196 228 220 240"/>
+    <path d="M376 176C344 176 316 182 292 194"/><path d="M376 222C344 222 316 228 292 240"/>
+  </g>
+  <!-- scan line -->
+  <rect x="72" y="212" width="368" height="80" fill="url(#beam)"/>
+  <rect x="56" y="284" width="400" height="18" rx="9" fill="#35e0a1"/>
+  <!-- passed -->
+  <circle cx="384" cy="384" r="76" fill="#0c1a38"/>
+  <circle cx="384" cy="384" r="62" fill="#35e0a1"/>
+  <path d="M354 386L376 408L416 364" fill="none" stroke="#0c1a38" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

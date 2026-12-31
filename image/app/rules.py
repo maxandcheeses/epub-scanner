@@ -5,7 +5,7 @@ from exempt import Exemption
 
 BUILT_IN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rules.toml")
 FILE = os.path.join(os.environ.get("CONFIG", "/config"), "rules.toml")
-ENGINE = 4          # raise after changing the detectors: everything is checked again
+ENGINE = 5          # raise after changing the detectors: everything is checked again
 
 def words(found, backwards=False):
     found = [w.encode() for w in found if w]
@@ -24,6 +24,8 @@ class Rules:
         self.headers = [(bytes.fromhex(h), name) for h, name in r["headers"]["malware"]]
         if any(len(h) < 2 for h, _ in self.headers): raise ValueError("a header needs at least 2 bytes")
         self.s_malware, self.s_code, self.s_pages = words(w["malware"]), words(w["code"], True), words(w["pages"])
+        k = r.get("links") or tomllib.loads(open(BUILT_IN, encoding="utf8").read())["links"]      # not in rules files from before 2027
+        self.link_files, self.link_short = low(k["files"]), low(k["shorteners"])
         self.adverts = [adverts.Rule(a) for a in r.get("adverts", [])]
         self.exceptions = [Exemption(x) for x in r.get("exceptions", [])]
         self.fingerprints = {f.lower() for f in r["fingerprints"]["malware"]}
