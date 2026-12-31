@@ -34,6 +34,7 @@ Read the original source for every claim you use. If it can't be opened, find an
 | Malware (quarantined) | no honest book has it |
 | Advert (cut out) | text that isn't the publisher's or author's |
 
+- A detector yields the name of its check; the default action goes under `[actions]` in `rules.toml` (`quarantine`, `hold`, `log`, `off`), and the owner can change it.
 - Prefer `rules.toml` over new code. After changing a detector, raise `ENGINE` in `rules.py`.
 - For adverts use `exact` when the text is always the same; it is safe inside sentences. Use `label` or `words` only for complete blocks.
 - Site names alone are not adverts: novels and footnotes mention LibGen, Library Genesis and Telegram.

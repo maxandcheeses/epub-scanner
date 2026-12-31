@@ -1,11 +1,14 @@
 """Reads rules.toml. The person's own copy is /config/rules.toml; it starts as a copy of the built-in one."""
 import hashlib, os, re, shutil, tomllib
 import adverts
+from common import ADVERT, BAD, DAMAGED, DOUBT, NOTE
 from exempt import Exemption
 
 BUILT_IN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rules.toml")
 FILE = os.path.join(os.environ.get("CONFIG", "/config"), "rules.toml")
-ENGINE = 5          # raise after changing the detectors: everything is checked again
+ENGINE = 6          # raise after changing the detectors: everything is checked again
+
+ACTIONS = {"quarantine": BAD, "hold": DOUBT, "log": NOTE, "off": None}
 
 def words(found, backwards=False):
     found = [w.encode() for w in found if w]
@@ -24,11 +27,20 @@ class Rules:
         self.headers = [(bytes.fromhex(h), name) for h, name in r["headers"]["malware"]]
         if any(len(h) < 2 for h, _ in self.headers): raise ValueError("a header needs at least 2 bytes")
         self.s_malware, self.s_code, self.s_pages = words(w["malware"]), words(w["code"], True), words(w["pages"])
-        k = r.get("links") or tomllib.loads(open(BUILT_IN, encoding="utf8").read())["links"]      # not in rules files from before 2027
+        with open(BUILT_IN, "rb") as f: built_in = tomllib.load(f)                    # for what an older rules file doesn't have yet
+        k, mine = r.get("links") or built_in["links"], r.get("actions", {})
+        if unknown := set(mine) - set(built_in["actions"]): raise ValueError(f"unknown check in [actions]: {', '.join(sorted(unknown))}")
+        if wrong := [f"{c} = {a!r}" for c, a in mine.items() if a not in ACTIONS]: raise ValueError(f"[actions] can be {', '.join(ACTIONS)}, not: {'; '.join(wrong)}")
+        self.actions = {c: ACTIONS[a] for c, a in {**built_in["actions"], **mine}.items()}
         self.link_files, self.link_short = low(k["files"]), low(k["shorteners"])
         self.adverts = [adverts.Rule(a) for a in r.get("adverts", [])]
         self.exceptions = [Exemption(x) for x in r.get("exceptions", [])]
         self.fingerprints = {f.lower() for f in r["fingerprints"]["malware"]}
+
+    def act(self, found):
+        """Turns the check in each finding into what is to be done about it. Adverts have their own rules, and damaged books are never passed on."""
+        out = [(k if k in (ADVERT, DAMAGED) else self.actions[k], why) for k, why in found]
+        return [(k, why) for k, why in out if k]
 
     def exception(self, path, digest=""):
         """(ignore or trust or None, detectors to skip). Without a digest, exceptions by sha256 can't match yet."""

@@ -24,6 +24,22 @@ A container that sleeps until downloads arrive in `/input`, checks them, and cop
 | `links.py` | links that run scripts, or lead to programs or bare IP addresses |
 
 `engine.py` runs them on every file, also inside EPUBs and zips, and checks that an EPUB is built like one. Raise `ENGINE` in `rules.py` after changing a detector.
+
+**What happens** is set for each check under `[actions]` in `rules.toml`:
+
+| Action | Effect |
+|---|---|
+| `quarantine` | moved out of the downloads |
+| `hold` | not passed on until you release it; the download stays |
+| `log` | mentioned in the log, and passed on |
+| `off` | nothing |
+
+    [actions]
+    link_short = "off"
+    form = "log"
+
+Checks you leave out keep their built-in action. Damaged books are always held.
+
 **Adverts** (`adverts.py`): books are passed on without the adverts described by the `[[adverts]]` rules. The download keeps them. A rule with `exact` cuts only that text, also inside a sentence. With `label` or `words`, a block is only cut out if it is complete and holds little else; otherwise the advert stays and the log says so.
 
     docker exec epub-scanner scanner clean IN.epub OUT.epub   # a copy without adverts

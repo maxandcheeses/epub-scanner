@@ -1,8 +1,49 @@
-# What the EPUB scanner looks for. After saving a change, everything is checked again with the new rules.
-#   malware    = moved to quarantine
-#   suspicious = an EPUB is held back until you release it
+# What the EPUB scanner looks for, and what it then does. After saving a change, everything is checked again with the new rules.
 
-[size]                      # an EPUB outside these limits is suspicious
+[actions]                   # what happens when a check finds something:
+#   quarantine  the file is moved out of the downloads. Also done for books that Calibre-Web already has, and the torrent stops seeding
+#   hold        an EPUB isn't passed on until you release it; the download stays. Other files are only listed
+#   log         mentioned in the container's log, and passed on
+#   off         nothing
+# Damaged books are always held. Adverts have "remove" in their own rule. For single files or folders, see the exceptions below.
+known_malware     = "quarantine"    # in [fingerprints]
+program           = "quarantine"    # begins like something in [headers]
+script_file       = "quarantine"    # [extensions] malware
+disguised_archive = "quarantine"    # archive called .mkv, .mp3, ...
+disguised_script  = "quarantine"    # script called .png, .pdf, ...
+malware_text      = "quarantine"    # [strings] malware
+malware_code      = "quarantine"    # [strings] code
+encryption_path   = "quarantine"    # encryption.xml points outside the book (flaw in calibre before 9.2)
+unusual_file      = "hold"          # [extensions] suspicious
+hidden_ending     = "hold"          # name written to hide its real ending
+misnamed_file     = "hold"          # zip or Office file called .jpg, .pdf, ...
+closed_archive    = "hold"          # rar, 7z and others this can't look inside
+password          = "hold"          # password-protected
+too_deep          = "hold"          # zip in a zip in a zip
+zip_bomb          = "hold"          # unpacks to far too much
+file_link         = "hold"          # link to another file on the disk
+too_small         = "hold"          # [size]
+too_big           = "hold"          # [size]
+page_text         = "hold"          # [strings] pages
+remote_script     = "hold"          # page loads a script or frame from the internet
+remote_picture    = "hold"          # page loads a picture from the internet
+redirect          = "hold"          # page sends you to another page
+form              = "hold"          # page has a form
+network_share     = "hold"          # page points to a network share
+outside_file      = "hold"          # XML that loads an outside file
+active_pdf        = "hold"          # PDF with a script, attachment or program start
+macros            = "hold"          # Office document with macros
+no_book_text      = "hold"          # EPUB without pages
+no_container      = "hold"          # EPUB without container.xml
+link_script       = "hold"          # link runs a script
+link_data         = "hold"          # link has a page hidden in it
+link_program      = "hold"          # link to a file type in [links]
+link_number       = "hold"          # link to a bare IP address
+link_two_sites    = "log"           # https://a.com@b.com; mostly mistyped email addresses
+link_short        = "log"           # [links] shorteners
+zip_order         = "log"           # doesn't begin like the EPUB standard says
+
+[size]                      # normal limits for an EPUB
 epub_min_kb = 5
 epub_max_mb = 700
 unpacked_max_gb = 8         # more than this once unpacked: possibly a "zip bomb"
@@ -22,16 +63,16 @@ malware = [
 ]
 
 [strings]                   # capitals don't matter
-# anywhere except in pictures: malware
+# malware_text: anywhere except in pictures
 malware = ["EICAR-STANDARD-ANTIVIRUS-TEST-FILE"]
-# in scripts and in files that aren't what their name says, also when written backwards: malware
+# malware_code: in scripts and in files that aren't what their name says, also when written backwards
 code = ["powershell", "wscript", "cscript", "cmd.exe", "invoke-expression", "frombase64string", "createobject", "reflection.assembly", "mshta", "executionpolicy", "activexobject", "downloadstring", "certutil", "bitsadmin", "schtasks"]
-# in the pages of a book, where words like "powershell" can be innocent: suspicious
+# page_text: in the pages of a book, where words like "powershell" can be innocent
 pages = ["vbscript:", "new ActiveXObject", "WScript.Shell", "data:text/html;base64"]
 
-[links]                     # links a reader can tap. Links that run a script or lead to a bare IP address are always suspicious
-files = ["7z", "apk", "bat", "cmd", "dmg", "docm", "exe", "hta", "img", "iso", "jar", "lnk", "msi", "pkg", "ps1", "rar", "scr", "torrent", "vbs", "vhd", "xlsm", "zip"]      # a link to one of these: suspicious
-shorteners = ["adf.ly", "bit.ly", "buff.ly", "cutt.ly", "goo.gl", "is.gd", "ow.ly", "rb.gy", "rebrand.ly", "shorturl.at", "t.co", "t.ly", "tinyurl.com", "v.gd"]      # only mentioned in the log
+[links]                     # links a reader can tap
+files = ["7z", "apk", "bat", "cmd", "dmg", "docm", "exe", "hta", "img", "iso", "jar", "lnk", "msi", "pkg", "ps1", "rar", "scr", "torrent", "vbs", "vhd", "xlsm", "zip"]      # link_program
+shorteners = ["adf.ly", "bit.ly", "buff.ly", "cutt.ly", "goo.gl", "is.gd", "ow.ly", "rb.gy", "rebrand.ly", "shorturl.at", "t.co", "t.ly", "tinyurl.com", "v.gd"]      # link_short
 
 # Adverts that others put into books. Calibre-Web gets a copy without them; the download itself stays as it is.
 # To add one, copy a block and change it:
