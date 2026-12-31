@@ -2,12 +2,14 @@
 scanner log [N]       the last N changes it made (20)
 scanner check PATH    only report on a file or folder; changes nothing
 scanner clean IN OUT  write a copy of an EPUB without adverts
+scanner forget PATH   pass a book, or all books in a folder, on again: a path in the input folder, or a file name
 scanner version       which version this is
 scanner release ID    let it through: puts it back if it was quarantined, and passes it on if it's an EPUB"""
-import collections, os, re, sys
+import collections, json, os, re, sys, time
 from multiprocessing import Pool
 import adverts
 import changelog
+import history
 import rules as rulebook
 from engine import check
 from item import ext
@@ -49,4 +51,13 @@ elif len(a) == 3 and a[0] == "clean" and os.path.isfile(a[1]) and not os.path.le
     print(f"{len(removed)} advert(s) removed, {left} left in")
 elif len(a) == 2 and a[0] == "release" and re.fullmatch("[0-9a-f]{8}", a[1]):
     open(f"{STATE}/release/{a[1]}", "w").close(); print("Will be let through within a minute; see the log.")
+elif len(a) == 2 and a[0] == "forget":
+    books = history.matching(set(load(f"{STATE}/delivered.json", [])), a[1])
+    if not books: sys.exit("No book with this path or file name was passed on. (Everything at once isn't possible.)")
+    for f in books[:20]: print("  " + shown(f))
+    if len(books) > 20: print(f"  and {len(books) - 20} more")
+    new = f"{STATE}/forget.new"
+    with open(new, "w") as f: json.dump(a[1], f)
+    os.rename(new, f"{STATE}/release/forget-{time.time_ns()}")
+    print(f"{len(books)} forgotten within a minute. Those still in the input folder are checked and passed on again.")
 else: sys.exit(__doc__)

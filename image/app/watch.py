@@ -3,6 +3,7 @@ EPUBs it can't vouch for stay where they are, until 'scanner release ID'. Nothin
 import os, shutil, signal, sys, time
 from multiprocessing import Pool
 import adverts
+import history
 from changelog import record
 import rules as rulebook
 from engine import check
@@ -14,7 +15,7 @@ IN, OUT, EVERY = os.environ.get("INPUT", "/input"), os.environ.get("OUTPUT", "/o
 MODE = os.environ.get("WATCH", "both")                       # inotify: woken by changes; polling: looks every POLL_EVERY seconds; both
 if MODE not in ("inotify", "polling", "both"): sys.exit(f"WATCH must be inotify, polling or both, not {MODE}")
 POLL_EVERY = int(os.environ.get("POLL_EVERY") or (60 if MODE == "polling" else 3600))
-FILES, DELIVERED, ALLOWED, INDEX, ASKED = f"{STATE}/files.json", f"{STATE}/delivered.json", f"{STATE}/allowed.json", f"{QUARANTINE}/index.json", f"{STATE}/release"
+FILES, DELIVERED, ALLOWED, INDEX, GONE, ASKED = f"{STATE}/files.json", f"{STATE}/delivered.json", f"{STATE}/allowed.json", f"{QUARANTINE}/index.json", f"{STATE}/gone.json", f"{STATE}/release"
 RULES = None         # the current rules, also in the worker processes
 
 def log(m): print(shown(m), flush=True)
@@ -47,8 +48,9 @@ def examine(rel):
 class Scanner:
     def __init__(self):
         old = load(FILES, {})
-        self.files = old.get("files", {}) if old.get("rules") == RULES.version else {}      # file: [[size, mtime], findings, sha256]
+        self.files = old.get("files", {}) if old.get("rules") == RULES.checks else {}      # file: [[size, mtime], findings, sha256]
         self.delivered, self.allowed, self.index = set(load(DELIVERED, [])), set(load(ALLOWED, [])), load(INDEX, [])
+        self.gone = load(GONE, {})            # passed on, but the download is missing: since when
         self.stuck = set()                   # malware that can't be removed: not tried again until a restart
         self.last, self.watch, self.busy = {}, FolderWatch(MODE != "polling"), True
         self.watch.add(ASKED); self.watch.add(os.path.dirname(rulebook.FILE))
@@ -111,6 +113,9 @@ class Scanner:
 
     def release(self):
         for name in os.listdir(ASKED):
+            if name.startswith("forget-"):
+                wanted = load(f"{ASKED}/{name}", ""); os.remove(f"{ASKED}/{name}")
+                self.forget(history.matching(self.delivered, wanted), "asked by hand"); continue
             os.remove(f"{ASKED}/{name}")
             back = [e for e in self.index if e["id"] == name]
             digests = {e["sha256"] for e in back} | {d for _, _, d in self.files.values() if d and d[:8] == name}
@@ -126,6 +131,13 @@ class Scanner:
             if digests: record("RELEASED", name, sha256=", ".join(sorted(digests)), files="; ".join(f for f, (_, _, d) in self.files.items() if d in digests))
             log(f"released: {name}" if digests else f"nothing here is called {name}")
 
+    def forget(self, books, why):
+        """These books may be passed on again"""
+        if not books: return
+        for name, n in history.grouped(books): record("FORGOTTEN", name, books=n, why=why); log(f"forgotten ({why}): {name}" + (f", {n} books" if n > 1 else ""))
+        self.delivered -= set(books); save(DELIVERED, sorted(self.delivered))
+        for f in books: self.gone.pop(f, None)
+
     def look(self, pool):
         """One round. Afterwards self.busy tells if another is needed: files still being written, or books waiting to be passed on."""
         self.watch.clear(); self.busy = True
@@ -133,6 +145,9 @@ class Scanner:
         now, new_folders = torrents(self.watch)
         busy = new_folders or now != self.last
         everything = {f for t in now.values() for f in t}
+        before = dict(self.gone)
+        self.forget(history.overdue(self.delivered, self.gone, everything, time.time(), RULES.forget_days), "the download was removed")
+        if self.gone != before: save(GONE, self.gone)
         gone = [f for f in self.files if f not in everything]
         for f in gone: del self.files[f]
         settled = {f: sig for t, fs in now.items() if self.last.get(t) == fs for f, sig in fs.items() if RULES.exception(f)[0] != "ignore"}      # unchanged since the last look
@@ -147,13 +162,13 @@ class Scanner:
             if ads: log(f"advert in {rel}: {ads[0]}" + (f" and {len(ads) - 1} more" if len(ads) > 1 else ""))
             for w in [w for k, w in found if k == NOTE]: log(f"note about {rel}: {w}")
             alive()
-            if n % 500 == 0: log(f"  {n} of {len(todo)}"); save(FILES, {"rules": RULES.version, "files": self.files})
+            if n % 500 == 0: log(f"  {n} of {len(todo)}"); save(FILES, {"rules": RULES.checks, "files": self.files})
         for rel in sorted(settled):
             if rel in self.files:
                 try: busy = self.handle(rel) is False or busy
                 except OSError as e: log(f"trying again: {e}"); busy = True
                 alive()
-        if todo or gone: save(FILES, {"rules": RULES.version, "files": self.files})
+        if todo or gone: save(FILES, {"rules": RULES.checks, "files": self.files})
         self.last, self.busy = now, busy
 
 def new_rules():
@@ -179,7 +194,7 @@ def main():
         while True:
             alive()
             try: s.look(pool)
-            except Restart: log("rules.toml was changed: checking everything again"); record("RULES CHANGED", "rules.toml", version=rulebook.load().version); break
+            except Restart: log("rules.toml was changed"); record("RULES CHANGED", "rules.toml", version=rulebook.load().version); break
             except OSError as e: log(f"trying again: {e}")
             if s.busy: idle = False; time.sleep(EVERY); continue
             if not idle: log("idle until something arrives"); idle = True

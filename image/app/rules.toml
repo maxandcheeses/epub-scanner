@@ -1,4 +1,4 @@
-# What the EPUB scanner looks for, and what it then does. After saving a change, everything is checked again with the new rules.
+# What the EPUB scanner looks for, and what it then does. After saving a change to a check, everything is checked again.
 
 [actions]                   # what happens when a check finds something:
 #   quarantine  the file is moved out of the downloads. Also done for books that Calibre-Web already has, and the torrent stops seeding
@@ -42,6 +42,10 @@ link_number       = "hold"          # link to a bare IP address
 link_two_sites    = "log"           # https://a.com@b.com; mostly mistyped email addresses
 link_short        = "log"           # [links] shorteners
 zip_order         = "log"           # doesn't begin like the EPUB standard says
+
+[history]                   # each book is passed on once, also if it is deleted in Calibre
+forget_after_days = 7       # a book whose download has been gone this long is passed on again if it comes back. 0 = at once, "never" = never
+                            # by hand: scanner forget PATH
 
 [size]                      # normal limits for an EPUB
 epub_min_kb = 5

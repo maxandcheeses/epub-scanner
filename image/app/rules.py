@@ -1,5 +1,5 @@
 """Reads rules.toml. The person's own copy is /config/rules.toml; it starts as a copy of the built-in one."""
-import hashlib, os, re, shutil, tomllib
+import hashlib, json, os, re, shutil, tomllib
 import adverts
 from common import ADVERT, BAD, DAMAGED, DOUBT, NOTE
 from exempt import Exemption
@@ -20,6 +20,8 @@ class Rules:
         with open(path, "rb") as f: text = f.read()
         r = tomllib.loads(text.decode())
         self.version = f"{ENGINE}-{hashlib.sha256(text).hexdigest()[:16]}"
+        checks = json.dumps({k: v for k, v in r.items() if k != "history"}, sort_keys=True, default=str)      # comments and [history] don't change what a check finds
+        self.checks = f"{ENGINE}-{hashlib.sha256(checks.encode()).hexdigest()[:16]}"
         s, e, w = r["size"], r["extensions"], r["strings"]
         self.epub_min, self.epub_max, self.unpacked_max, self.files_max = int(s["epub_min_kb"] * 1024), int(s["epub_max_mb"] * 1024**2), int(s["unpacked_max_gb"] * 1024**3), int(s["files_max"])
         low = lambda names: {n.lower().lstrip(".") for n in names}
@@ -31,6 +33,9 @@ class Rules:
         k, mine = r.get("links") or built_in["links"], r.get("actions", {})
         if unknown := set(mine) - set(built_in["actions"]): raise ValueError(f"unknown check in [actions]: {', '.join(sorted(unknown))}")
         if wrong := [f"{c} = {a!r}" for c, a in mine.items() if a not in ACTIONS]: raise ValueError(f"[actions] can be {', '.join(ACTIONS)}, not: {'; '.join(wrong)}")
+        days = r.get("history", {}).get("forget_after_days", built_in["history"]["forget_after_days"])
+        if days != "never" and (isinstance(days, bool) or not isinstance(days, (int, float)) or not days >= 0): raise ValueError(f"[history] forget_after_days must be a number of days or \"never\", not {days!r}")
+        self.forget_days = None if days == "never" else days
         self.actions = {c: ACTIONS[a] for c, a in {**built_in["actions"], **mine}.items()}
         self.link_files, self.link_short = low(k["files"]), low(k["shorteners"])
         self.adverts = [adverts.Rule(a) for a in r.get("adverts", [])]

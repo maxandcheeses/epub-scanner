@@ -20,6 +20,7 @@ jobs:
           pip install pyflakes
           python3 -m pyflakes image/app tests
           python3 tests/checks.py
+          python3 tests/history.py
           shellcheck -S error tests/container.sh
           docker compose -f compose.example.yaml config -q
 

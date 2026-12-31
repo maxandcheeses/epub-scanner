@@ -33,6 +33,7 @@ mv "$X/evil" "$X/torrents/"; echo '["ok/ad.epub"]' > "$X/state/delivered.json"; 
 printf half > "$X/torrents/ok/part.epub.!qB"
 start() { docker run -d --name $T --init --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -m 3g -e EVERY=2 -e WATCH=$M -e POLL_EVERY=$P -v "$X/torrents:/input" -v "$X/out:/output" -v "$X/q:/quarantine" -v "$X/state:/state" -v "$X/config:/config" -v "$X/logs:/logs" epub-scanner:test-$M > /dev/null 2>&1; }
 trap 'docker rm -f $T > /dev/null' EXIT
+sed -i "s/^forget_after_days.*/forget_after_days = 0.0002/" "$X/config/rules.toml"      # 17 seconds
 start; until_ '[ -n "$(ls "$X/out")" ]'; sleep 5; docker logs $T 2>&1 | sed 's/^/    /'
 ok "only the safe book is passed on" '[ "$(ls "$X/out")" = "good book'"'"'s (1) name.epub" ]'
 ok "it is an exact copy, and the download stays" 'cmp "$X/out/"*.epub "$X/torrents/ok/"good*.epub'
@@ -52,6 +53,13 @@ ok "a waiting book with the same name isn't overwritten" '[ "$(cat "$X/out/new a
 rm "$X/out/new ad.epub"; ok "it follows once that is imported, adverts and all" 'until_ "cmp -s \"$X/out/new ad.epub\" \"$X/torrents/ok/ad.epub\""'
 mkdir -p "$X/torrents/new/deep/er"; cp "$X/torrents/ok/"good*.epub "$X/torrents/new/deep/er/deep.epub"
 ok "wakes for a new folder" 'until_ "[ -f \"$X/out/deep.epub\" ]"'
+rm "$X/out/deep.epub"; docker exec $T scanner forget "/input/new/deep" | sed 's/^/    /'
+ok "forget: a folder is passed on again when asked" 'until_ "[ -f \"$X/out/deep.epub\" ]"'
+ok "forget: not everything, and nothing unknown" '! docker exec $T scanner forget /input/ >/dev/null 2>&1 && ! docker exec $T scanner forget "no such book" >/dev/null 2>&1'
+D="$X/torrents/new/deep/er/deep.epub"; rm "$X/out/deep.epub"; mv "$D" "$X/kept"; sleep 5; mv "$X/kept" "$D"; sleep 7
+ok "a download that was gone for a moment isn't passed on again" '[ ! -e "$X/out/deep.epub" ]'
+mv "$D" "$X/kept"; sleep 23; mv "$X/kept" "$D"
+ok "a download that was gone for long is passed on again" 'until_ "[ -f \"$X/out/deep.epub\" ]"'
 mv "$X/../later/ads" "$X/../later/exc" "$X/torrents/"; until_ '[ -f "$X/out/two pages.epub" ] && [ -f "$X/out/left in.epub" ] && [ -f "$X/out/stamp.epub" ]'; sleep 7
 cat > "$X/cmp.py" <<'PY'
 import zipfile
@@ -87,6 +95,8 @@ sed -e '$d' -e 's/^max_chars = .*/max_chars = 299/' "$X/config/rules.toml" > "$X
 ok "changed rules are used at once, and nothing is passed on twice" 'until_ "[ \$(docker logs $T 2>&1 | grep -c \"^watching\") -gt $n ]" && sleep 7 && [ "$(ls "$X/out" | wc -l)" = "$b" ]'
 ok "every change is in the log file" '
 g() { grep -c "  $1  " "$X/logs/changes.log"; }; [ "$(g "QUARANTINED *")" = "$(grep -o "\"id\"" "$X/q/index.json" | wc -l | awk "{print \$1 + 1}")" ] && [ "$(g "ADVERT REMOVED *")" = 3 ] && grep -q "ADVERT REMOVED .*two pages.epub  | page: a.xhtml  | text: Fake dating is fun. Look up Lokepub" "$X/logs/changes.log" && [ "$(g "PASSED ON *")" = "$(docker logs $T 2>&1 | grep -c "^passed")" ] && [ "$(g "PUT BACK *")" = 1 ] && [ "$(g "RELEASED *")" = 2 ] && [ "$(g "NOT REMOVED *")" = 1 ] && [ "$(g "RULES CHANGED *")" = 1 ]'
+n=$(docker logs $T 2>&1 | grep -c "^watching"); k=$(docker logs $T 2>&1 | grep -c "^checking\|^passed\|^advert"); echo "# only a comment" >> "$X/config/rules.toml"
+ok "a comment in the rules doesn't check everything again" 'until_ "[ \$(docker logs $T 2>&1 | grep -c \"^watching\") -gt $n ]" && sleep 7 && ! docker logs $T 2>&1 | grep "^watching" | tail -1 | grep -q ": 0 files known" && [ "$(docker logs $T 2>&1 | grep -c "^checking\|^passed\|^advert")" = "$k" ]'
 docker exec $T scanner log 40 | cut -c1-230 | sed "s/^/    /"
 ok "still running without errors" '[ "$(docker inspect -f "{{.State.Running}}" $T)" = true ] && ! docker logs $T 2>&1 | grep -qiE "traceback|trying again"'
 exit $fails

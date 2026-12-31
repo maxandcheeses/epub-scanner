@@ -12,7 +12,7 @@ A container that sleeps until downloads arrive in `/input`, checks them, and cop
 
     docker exec epub-scanner scanner check /input  # only report, change nothing
 
-**What to look for** is in `rules.toml` (in the `/config` folder; made at the first start). Saving a change checks everything again.
+**What to look for** is in `rules.toml` (in the `/config` folder; made at the first start). Saving a change to a check checks everything again.
 
 | Detector (`image/app/detectors/`) | Looks at |
 |---|---|
@@ -39,6 +39,10 @@ A container that sleeps until downloads arrive in `/input`, checks them, and cop
     form = "log"
 
 Checks you leave out keep their built-in action. Damaged books are always held.
+
+**Passed on once.** A book isn't passed on twice, also if you delete it in Calibre. It is forgotten, and passed on again if it comes back, when its download has been gone for `forget_after_days` (7) under `[history]` in `rules.toml`, or by hand:
+
+    docker exec epub-scanner scanner forget "Some torrent/book.epub"      # or a folder, or just the file name
 
 **Adverts** (`adverts.py`): books are passed on without the adverts described by the `[[adverts]]` rules. The download keeps them. A rule with `exact` cuts only that text, also inside a sentence. With `label` or `words`, a block is only cut out if it is complete and holds little else; otherwise the advert stays and the log says so.
 
